@@ -15,9 +15,8 @@ def get(u):
     raise RuntimeError(u)
 VEN={'05':'東京','08':'京都','06':'中山','09':'阪神','01':'札幌','02':'函館','03':'福島','04':'新潟','07':'中京','10':'小倉'}
 import jra
-try: lst=get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}')
-except Exception: lst=''
-JR={} if re.search(r'race_id=\d{12}',lst) else jra.rcnames(date)  # netkeiba が読めなければ JRA 公式の結果を使う
+JR=jra.rcnames(date)  # 結果は JRA 公式を先に使う（netkeiba は止まりやすい）
+lst='' if JR else get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}')
 if JR: lst=' '.join(f'race_id={k}' for k in JR)
 res=[]; tot=dict(n=0,h1=0,h3=0,tan=0,fuku=0,uren=0,wide=0,f3=0,shobu=None)
 for rid in sorted(set(re.findall(r'race_id=(\d{12})',lst))):
