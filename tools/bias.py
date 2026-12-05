@@ -2,16 +2,19 @@
 # 使い方:
 #   python3 tools/bias.py analyze <日付> [<日付> ...] > bias.json   … 指定日の確定レースから 場×芝ダ の傾向を出す
 #   python3 tools/bias.py apply <bias.json> <days ドキュメントJSON>    … 傾向が強い場・コースのレースに、合う馬を紐に1頭足す
-import re,html,json,sys,os,time,urllib.request,collections
+import urllib.parse,re,html,json,sys,os,time,urllib.request,collections
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 T=lambda x:' '.join(html.unescape(re.sub(r'<[^>]+>',' ',x)).split())
 C=os.environ.get('KEIBA_CACHE','/tmp/keiba-cache')
 VEN={'01':'札幌','02':'函館','03':'福島','04':'新潟','05':'東京','06':'中山','07':'中京','08':'京都','09':'阪神','10':'小倉'}
 
+DOWN=set()  # 一度つながらなかったホストは待たずに飛ばす
 def get(u,key=None,keep=None):
     p=f'{C}/{key}' if key else None
     if p and os.path.exists(p): return open(p,encoding='utf-8').read()
     s=''
+    host=urllib.parse.urlsplit(u).netloc
+    if host in DOWN: return s
     for i in range(4):
         try:
             b=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),timeout=30).read()
@@ -19,6 +22,7 @@ def get(u,key=None,keep=None):
             if 'race_id' not in s and '出馬表' not in s and 'レース結果' not in s: s=b.decode('euc-jp','ignore')
             break
         except Exception: time.sleep(3*(i+1))
+    else: DOWN.add(host)
     if p and keep and keep in s:
         os.makedirs(C,exist_ok=True); open(p,'w',encoding='utf-8').write(s)
     return s
