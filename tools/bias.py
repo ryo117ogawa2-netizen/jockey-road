@@ -30,10 +30,11 @@ def get(u,key=None,keep=None):
 JR={}
 def race_ids(date):
     s=get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}')
-    ids=sorted(set(re.findall(r'race_id=(\d{12})',s)))
-    if ids: return ids
-    import jra  # netkeiba が読めなければ JRA 公式（確定したレースだけ）
-    c=jra.rcnames(date); JR.update(c); return sorted(c)
+    import jra  # 結果は JRA 公式を先に使う（netkeiba の結果ページは止まりやすい）
+    try: c=jra.rcnames(date)
+    except Exception: c={}
+    JR.update(c)
+    return sorted(c) or sorted(set(re.findall(r'race_id=(\d{12})',s)))
 
 def result(rid):
     """確定レースの上位3頭の 枠・馬番・4角の位置（割合）と 芝ダ・頭数。未確定なら None"""
