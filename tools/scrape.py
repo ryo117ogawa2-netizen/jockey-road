@@ -33,14 +33,17 @@ def race_list(date):
     """その日の race_id 一覧。netkeiba が読めないときは JRA 公式から取る"""
     s=get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}','list'+date)
     rids=sorted(set(re.findall(r'race_id=(\d{12})',s)))
-    if rids: return rids
     import jra
-    JRA_CN.update(jra.cnames(date))
+    try: JRA_CN.update(jra.cnames(date))   # netkeiba の出馬表が読めないときの予備
+    except Exception: pass
+    if rids: return rids
     print('※ netkeiba に接続できないため JRA 公式の出馬表を使う',file=sys.stderr)
     return sorted(JRA_CN)
 def pre(rid):
-    if rid in JRA_CN:
-        import jra; return jra.pre(rid,cname=JRA_CN[rid],fresh=True)
+    r=_pre_nk(rid)
+    if r['horses'] or rid not in JRA_CN: return r
+    import jra; return jra.pre(rid,cname=JRA_CN[rid],fresh=True)  # netkeiba が読めなければ JRA 公式
+def _pre_nk(rid):
     s=get(f'https://race.netkeiba.com/race/shutuba_past.html?race_id={rid}',f'past{rid}')
     s2=get(f'https://race.netkeiba.com/race/shutuba.html?race_id={rid}',f'shu{rid}')
     m=re.search(r'<title>(.*?)</title>',s2,re.S); name=T(m.group(1)).split('出馬表')[0] if m else ''
