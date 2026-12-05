@@ -14,27 +14,36 @@ def get(u):
             time.sleep(3*(i+1))
     raise RuntimeError(u)
 VEN={'05':'東京','08':'京都','06':'中山','09':'阪神','01':'札幌','02':'函館','03':'福島','04':'新潟','07':'中京','10':'小倉'}
-lst=get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}')
+import jra
+try: lst=get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}')
+except Exception: lst=''
+JR={} if re.search(r'race_id=\d{12}',lst) else jra.rcnames(date)  # netkeiba が読めなければ JRA 公式の結果を使う
+if JR: lst=' '.join(f'race_id={k}' for k in JR)
 res=[]; tot=dict(n=0,h1=0,h3=0,tan=0,fuku=0,uren=0,wide=0,f3=0,shobu=None)
 for rid in sorted(set(re.findall(r'race_id=(\d{12})',lst))):
     key=f"{VEN.get(rid[4:6],'')}{int(rid[-2:])}R "
     race=next((r for r in d['races'] if r['course'].startswith(key)),None)
     if not race: continue
-    try: s=get(f'https://race.netkeiba.com/race/result.html?race_id={rid}')
-    except Exception as e: continue
-    tb=re.search(r'id="All_Result_Table".*?</table>',s,re.S)
-    if not tb: continue
-    rows=[]
-    for tr in re.findall(r'<tr[^>]*>.*?</tr>',tb.group(0),re.S)[1:]:
-        c=[T(x) for x in re.findall(r'<td[^>]*>(.*?)</td>',tr,re.S)]
-        if len(c)>10: rows.append(dict(rank=c[0],waku=c[1],uma=c[2],name=c[3],jockey=c[6],nin=c[9],odds=c[10],agari=c[11],pas=c[12] if len(c)>12 else '',stable=c[13] if len(c)>13 else '',wt=c[14] if len(c)>14 else ''))
-    if not rows or not rows[0]['rank'].isdigit(): continue
-    pay={}
-    m=re.search(r'Payout_Detail_Table.*?(?=<div class="Result_Note|$)',s,re.S)
-    for k,body in re.findall(r'<tr class="(\w+)">(.*?)</tr>',m.group(0) if m else '',re.S):
-        cells=dict(re.findall(r'<td class="(\w+)">(.*?)</td>',body,re.S))
-        nums=re.findall(r'<span>(\d+)</span>',cells.get('Result','')) or re.findall(r'\d+',T(cells.get('Result','')))
-        pay[k]=dict(nums=nums,pay=[int(x.replace(',','')) for x in re.findall(r'([\d,]+)円',T(cells.get('Payout','')))])
+    if JR:
+        jr=jra.result(rid,JR[rid])
+        if not jr: continue
+        rows,pay=jr['rows'],jr['pay']
+    else:
+      try: s=get(f'https://race.netkeiba.com/race/result.html?race_id={rid}')
+      except Exception as e: continue
+      tb=re.search(r'id="All_Result_Table".*?</table>',s,re.S)
+      if not tb: continue
+      rows=[]
+      for tr in re.findall(r'<tr[^>]*>.*?</tr>',tb.group(0),re.S)[1:]:
+          c=[T(x) for x in re.findall(r'<td[^>]*>(.*?)</td>',tr,re.S)]
+          if len(c)>10: rows.append(dict(rank=c[0],waku=c[1],uma=c[2],name=c[3],jockey=c[6],nin=c[9],odds=c[10],agari=c[11],pas=c[12] if len(c)>12 else '',stable=c[13] if len(c)>13 else '',wt=c[14] if len(c)>14 else ''))
+      if not rows or not rows[0]['rank'].isdigit(): continue
+      pay={}
+      m=re.search(r'Payout_Detail_Table.*?(?=<div class="Result_Note|$)',s,re.S)
+      for k,body in re.findall(r'<tr class="(\w+)">(.*?)</tr>',m.group(0) if m else '',re.S):
+          cells=dict(re.findall(r'<td class="(\w+)">(.*?)</td>',body,re.S))
+          nums=re.findall(r'<span>(\d+)</span>',cells.get('Result','')) or re.findall(r'\d+',T(cells.get('Result','')))
+          pay[k]=dict(nums=nums,pay=[int(x.replace(',','')) for x in re.findall(r'([\d,]+)円',T(cells.get('Payout','')))])
     rk={r['uma']:r for r in rows}
     marks=race['marks']; top=[m['uma'] for m in marks[:3] if m.get('uma')]
     fin={m['uma']:(rk.get(m['uma'],{}).get('rank','?')) for m in marks if m.get('uma')}

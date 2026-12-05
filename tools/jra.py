@@ -6,13 +6,13 @@ BASE='https://www.jra.go.jp/JRADB/accessD.html'
 T=lambda x:' '.join(html.unescape(re.sub(r'<[^>]+>',' ',x)).split())
 VEN={'01':'札幌','02':'函館','03':'福島','04':'新潟','05':'東京','06':'中山','07':'中京','08':'京都','09':'阪神','10':'小倉'}
 
-def post(cname,key=None,fresh=False):
+def post(cname,key=None,fresh=False,url=None):
     p=f'{C}/jra_{key}' if key else None
     if p and not fresh and os.path.exists(p): return open(p,encoding='utf-8').read()
     import subprocess
     b=None
     for i in range(3):
-        r=subprocess.run(['curl','-s','-f','-X','POST','--data-urlencode',f'cname={cname}',BASE],capture_output=True,timeout=60)
+        r=subprocess.run(['curl','-s','-f','-X','POST','--data-urlencode',f'cname={cname}',url or BASE],capture_output=True,timeout=60)
         if r.returncode==0 and r.stdout: b=r.stdout; break
         time.sleep(2*(i+1))
     if b is None: return ''
@@ -146,6 +146,72 @@ def pre(rid,date=None,cname=None,fresh=True):
             jockey=f"{T(age.group(1)).replace('/','') if age else ''} {jshort(jname)} {kin.group(1) if kin else ''}",
             rest='',past=pasts[:5],breeder=T(br.group(1)) if br else '',trainer=trainer,cancel=cancel))
     return dict(name=name,d1=d1,d2=d2,horses=horses,src='jra')
+
+SBASE='https://www.jra.go.jp/JRADB/accessS.html'
+def rcnames(date):
+    """その日の確定したレースの結果ページ CNAME を {race_id: cname} で返す"""
+    d=date.replace('-','')
+    top=post('pw01sli00/AF',url=SBASE); out={}
+    for rl in sorted(set(re.findall(r'pw01srl\d{12}'+d+r'/[0-9A-F]{2}',top))):
+        s=post(rl,url=SBASE)
+        for m in re.finditer(r'(pw01sde\d{2}(\d{2})(\d{4})(\d{2})(\d{2})(\d{2})'+d+r'/[0-9A-F]{2})',s):
+            c,ven,yr,kai,day,R=m.groups(); out[f'{yr}{ven}{kai}{day}{R}']=c
+    return out
+PAYK={'win':'Tansho','place':'Fukusho','umaren':'Umaren','wide':'Wide','trio':'Fuku3','wakuren':'Wakuren','umatan':'Umatan','tierce':'Tan3'}
+def result(rid,cname):
+    """結果ページを読み、{rows:[{rank,waku,uma,name,jockey,nin,odds,agari,pas,c4}], pay:{Tansho:{nums,pay},...}, surf, n}。未確定なら None"""
+    s=post(cname,url=SBASE)
+    tb=re.search(r'<tbody>(.*?)</tbody>',s[s.find('class="place">着順'):],re.S)
+    if not tb: return None
+    rows=[]
+    for tr in re.findall(r'<tr>(.*?)</tr>',tb.group(1),re.S):
+        g=lambda c:T(m.group(1)) if (m:=re.search(r'<td class="'+c+r'">(.*?)</td>',tr,re.S)) else ''
+        w=re.search(r'waku/(\d)\.png',tr); cs=re.findall(r'通過順位">(\d+)</li>',tr)
+        rows.append(dict(rank=g('place'),waku=w.group(1) if w else '',uma=g('num'),name=g('horse'),jockey=g('jockey'),nin=g('pop'),odds='',
+            agari=g('f_time'),pas='-'.join(cs),c4=int(cs[-1]) if cs else None,wt=g('h_weight')))
+    if not rows or not rows[0]['rank'].isdigit(): return None
+    pay={}
+    ra=s[s.find('refund_area'):]
+    for k,body in re.findall(r'<li class="(\w+)">\s*<dl>(.*?)</dl>',ra,re.S):
+        nums=[];pays=[]
+        for n,y in re.findall(r'<div class="num">([\d\-]+)</div>\s*<div class="yen">([\d,]+)',body):
+            nums+=n.split('-'); pays.append(int(y.replace(',','')))
+        if k in PAYK: pay[PAYK[k]]=dict(nums=nums,pay=pays)
+    cs=re.search(r'コース：?\s*[\d,]+\s*メートル\s*（(芝|ダート|障害)',T(s))
+    surf={'芝':'芝','ダート':'ダ','障害':'障'}[cs.group(1)] if cs else ('ダ' if 'ダート' in T(s)[:3000] else '芝')
+    return dict(rows=rows,pay=pay,surf=surf,n=len(rows))
+
+OBASE='https://www.jra.go.jp/JRADB/accessO.html'
+_CN={}
+def shu(rid):
+    """出馬表ページ（キャッシュがあればそれ）。なければその日の一覧から探す"""
+    p=f'{C}/jra_shu{rid}'
+    if os.path.exists(p): return open(p,encoding='utf-8').read()
+    return ''
+def odds(rid):
+    """単勝オッズ {馬番: 倍率}（発売中の最新）"""
+    m=re.search(r"'(pw151ou[^']+)'",shu(rid))
+    if not m: return {}
+    s=post(m.group(1),url=OBASE); out={}
+    for u,o in re.findall(r'<td class="num">(\d+)</td>\s*<td class="horse">.*?</td>\s*<td class="odds_tan">(.*?)</td>',s,re.S):
+        try: out[u]=float(T(o))
+        except ValueError: pass
+    return out
+def styles(rid):
+    """bias.styles と同じ形 {馬番: {name,waku,style}}（近3走の4角位置の割合の平均）"""
+    s=shu(rid)
+    if not s: return {}
+    res={}
+    body=s[s.find('id="syutsuba"'):]
+    for tr in re.findall(r'<tr>\s*<td class="waku">.*?</tr>',body,re.S):
+        waku=re.search(r'waku/(\d)\.png',tr); uma=re.search(r'<td class="num">(\d+)',tr)
+        hn=re.search(r'class="name"><a [^>]*>([^<]+)</a>',tr)
+        ps=[]
+        for td in re.findall(r'<td class="past p\d[^"]*"[^>]*>(.*?)</td>',tr,re.S)[:3]:
+            cs=re.findall(r'通過順位">(\d+)</li>',td); mx=re.search(r'class="max">(\d+)',td)
+            if cs and mx: ps.append(int(cs[-1])/int(mx.group(1)))
+        if uma: res[uma.group(1)]=dict(name=T(hn.group(1)) if hn else '',waku=int(waku.group(1)) if waku else 0,style=sum(ps)/len(ps) if ps else None)
+    return res
 
 if __name__=='__main__':
     import sys,json

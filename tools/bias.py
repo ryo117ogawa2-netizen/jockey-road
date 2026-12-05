@@ -23,12 +23,22 @@ def get(u,key=None,keep=None):
         os.makedirs(C,exist_ok=True); open(p,'w',encoding='utf-8').write(s)
     return s
 
+JR={}
 def race_ids(date):
     s=get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}')
-    return sorted(set(re.findall(r'race_id=(\d{12})',s)))
+    ids=sorted(set(re.findall(r'race_id=(\d{12})',s)))
+    if ids: return ids
+    import jra  # netkeiba が読めなければ JRA 公式（確定したレースだけ）
+    c=jra.rcnames(date); JR.update(c); return sorted(c)
 
 def result(rid):
     """確定レースの上位3頭の 枠・馬番・4角の位置（割合）と 芝ダ・頭数。未確定なら None"""
+    if rid in JR and not os.path.exists(f'{C}/bias_res{rid}'):
+        import jra
+        r=jra.result(rid,JR[rid])
+        if not r: return None
+        top=[dict(rank=int(x['rank']),waku=int(x['waku']),uma=int(x['uma']),pos=x['c4']/r['n']) for x in r['rows'][:3] if x['rank'].isdigit() and x['c4']]
+        return dict(rid=rid,venue=VEN.get(rid[4:6],''),R=int(rid[-2:]),surf=r['surf'],n=r['n'],top=top)
     s=get(f'https://race.netkeiba.com/race/result.html?race_id={rid}',f'bias_res{rid}',keep='Corner_Num')
     tb=re.search(r'id="All_Result_Table".*?</table>',s,re.S)
     cn=re.search(r'<strong>4</strong>コーナー</th>\s*<td>(.*?)</td>',s,re.S)
@@ -77,6 +87,8 @@ def analyze(dates):
 def styles(rid):
     """出走馬ごとの近3走の4角位置（割合の平均。小さいほど前）と馬番"""
     s=get(f'https://race.netkeiba.com/race/shutuba_past.html?race_id={rid}',f'bias_past{rid}',keep='HorseList')
+    if 'HorseList' not in s:
+        import jra; return jra.styles(rid)  # netkeiba が読めなければ JRA 公式の出馬表から
     res={}
     for tr in re.findall(r'<tr[^>]*HorseList[^>]*>.*?</tr>',s,re.S):
         u=re.search(r'class="Waku">\s*(\d+)',tr) or re.search(r'Umaban\d*[^>]*>\s*(\d+)',tr)
@@ -90,6 +102,10 @@ def styles(rid):
     return res
 
 def odds(rid):
+    import jra
+    if os.path.exists(f'{C}/jra_shu{rid}'):
+        o=jra.odds(rid)
+        if o: return o
     try:
         d=json.loads(get(f'https://race.netkeiba.com/api/api_get_jra_odds.html?race_id={rid}&type=1&action=init'))
         return {str(int(k)):float(v[0]) for k,v in d['data']['odds']['1'].items() if v[0] not in('','---')}
