@@ -112,7 +112,7 @@ def pre(rid,date=None,cname=None,fresh=True):
     body=s[s.find('id="syutsuba"'):]
     for tr in re.findall(r'<tr>\s*<td class="waku">.*?</tr>',body,re.S):
         waku=re.search(r'waku/(\d)\.png',tr); uma=re.search(r'<td class="num">(\d+)',tr)
-        hn=re.search(r'class="name"><a href="[^"]*CNAME=pw01dud\d{2}(\d+)/[^"]*">([^<]+)</a>',tr)
+        hn=re.search(r'class="name">(?:<span class="horse_icon">.*?</span>)?<a href="[^"]*CNAME=pw01dud\d{2}(\d+)/[^"]*">([^<]+)</a>',tr)
         w=re.search(r'class="cell weight">(\d+)kg<span class="transition">\(([-+]?\d+)\)',tr)
         br=re.search(r'class="breeder">(.*?)</p>',tr,re.S); tr_=re.search(r'class="trainer">(.*?)</p>',tr,re.S)
         sire=re.search(r'class="sire"><span>父：</span>([^<]+)',tr); mare=re.search(r'class="mare"><span>母：</span>([^<]+)',tr)
@@ -205,7 +205,7 @@ def styles(rid):
     body=s[s.find('id="syutsuba"'):]
     for tr in re.findall(r'<tr>\s*<td class="waku">.*?</tr>',body,re.S):
         waku=re.search(r'waku/(\d)\.png',tr); uma=re.search(r'<td class="num">(\d+)',tr)
-        hn=re.search(r'class="name"><a [^>]*>([^<]+)</a>',tr)
+        hn=re.search(r'class="name">(?:<span class="horse_icon">.*?</span>)?<a [^>]*>([^<]+)</a>',tr)
         ps=[]
         for td in re.findall(r'<td class="past p\d[^"]*"[^>]*>(.*?)</td>',tr,re.S)[:3]:
             cs=re.findall(r'通過順位">(\d+)</li>',td); mx=re.search(r'class="max">(\d+)',td)
