@@ -10,8 +10,7 @@ state=json.load(open(stp)) if os.path.exists(stp) else {}
 C=scrape.C
 for f in os.listdir(C):
     if f.startswith(('past','shu')): os.remove(os.path.join(C,f))
-lst=scrape.get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}','list'+date)
-rids=sorted(set(re.findall(r'race_id=(\d{12})',lst)))
+rids=scrape.race_list(date)
 VEN={'01':'札幌','02':'函館','03':'福島','04':'新潟','05':'東京','06':'中山','07':'中京','08':'京都','09':'阪神','10':'小倉'}
 EAST={'東京','中山','新潟','福島'}; WEST={'京都','阪神','中京','小倉'}
 now=datetime.datetime.utcnow()+datetime.timedelta(hours=9)
@@ -30,8 +29,10 @@ for rid in rids:
     rows=[]
     for h in hs:
         if h['hid'] not in H:
-            t=scrape.get(f'https://db.netkeiba.com/horse/{h["hid"]}/',f'h{h["hid"]}')
-            m=re.search(r'生産者</th>\s*<td[^>]*>(.*?)</td>',t,re.S); b=scrape.T(m.group(1)) if m else ''
+            if 'breeder' in h: b=h['breeder']
+            else:
+                t=scrape.get(f'https://db.netkeiba.com/horse/{h["hid"]}/',f'h{h["hid"]}')
+                m=re.search(r'生産者</th>\s*<td[^>]*>(.*?)</td>',t,re.S); b=scrape.T(m.group(1)) if m else ''
             H[h['hid']]=dict(breeder=b,gai=bool(re.search('[A-Za-z]',b)))
         f=feat.features(h,ri,H)
         g=OI.get(h['uma'],{}); gr=g.get('grade')

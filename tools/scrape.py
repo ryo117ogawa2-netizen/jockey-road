@@ -1,15 +1,18 @@
 # 過去1年の10〜12Rを収集（出走前情報と結果は別ファイルに分けて保存）
-import re,html,json,os,time,urllib.request,datetime,sys
+import re,html,json,os,time,urllib.request,urllib.parse,datetime,sys
 from concurrent.futures import ThreadPoolExecutor
 D=os.path.dirname(os.path.abspath(__file__)); C=os.environ.get('KEIBA_CACHE','/tmp/keiba-cache'); os.makedirs(C,exist_ok=True)
+DOWN=set()  # 一度つながらなかったホストは、その実行中は待たずに飛ばす
 def get(url,key,enc=None):
     p=f'{C}/{key}'
     if os.path.exists(p): return open(p,encoding='utf-8').read()
+    host=urllib.parse.urlsplit(url).netloc
+    if host in DOWN: return ''
     for i in range(4):
         try:
             b=urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'}),timeout=30).read(); break
         except Exception as e: time.sleep(2*(i+1)); b=None
-    if b is None: return ''
+    if b is None: DOWN.add(host); return ''
     s=None
     for e in ([enc] if enc else [])+['utf-8','euc-jp']:
         try: s=b.decode(e); break
@@ -25,7 +28,19 @@ def race_ids():
             if int(r[-2:])>=10: ids.append((str(d),r))
         d+=datetime.timedelta(1)
     return ids
+JRA_CN={}
+def race_list(date):
+    """その日の race_id 一覧。netkeiba が読めないときは JRA 公式から取る"""
+    s=get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}','list'+date)
+    rids=sorted(set(re.findall(r'race_id=(\d{12})',s)))
+    if rids: return rids
+    import jra
+    JRA_CN.update(jra.cnames(date))
+    print('※ netkeiba に接続できないため JRA 公式の出馬表を使う',file=sys.stderr)
+    return sorted(JRA_CN)
 def pre(rid):
+    if rid in JRA_CN:
+        import jra; return jra.pre(rid,cname=JRA_CN[rid],fresh=True)
     s=get(f'https://race.netkeiba.com/race/shutuba_past.html?race_id={rid}',f'past{rid}')
     s2=get(f'https://race.netkeiba.com/race/shutuba.html?race_id={rid}',f'shu{rid}')
     m=re.search(r'<title>(.*?)</title>',s2,re.S); name=T(m.group(1)).split('出馬表')[0] if m else ''

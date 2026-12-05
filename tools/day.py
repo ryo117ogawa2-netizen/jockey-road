@@ -9,8 +9,7 @@ date=sys.argv[1]; out=sys.argv[2] if len(sys.argv)>2 else None
 C=scrape.C
 for f in os.listdir(C):
     if f.startswith(('past','shu','list')) : os.remove(os.path.join(C,f))   # 出馬表・馬体重は毎回取り直す
-s=scrape.get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}','list'+date)
-rids=sorted(set(re.findall(r'race_id=(\d{12})',s)))
+rids=scrape.race_list(date)
 VEN={'01':'札幌','02':'函館','03':'福島','04':'新潟','05':'東京','06':'中山','07':'中京','08':'京都','09':'阪神','10':'小倉'}
 SHORT={'前走人気で大敗（不利・出遅れ候補）':'前走人気で大敗','3歳（秋・古馬混合）':'秋の3歳','ノーザン生産':'ノーザン','外国産':'外国産',
  'ダート外枠':'ダート外枠','前走3着内':'前走3着内','j_ルメール':'ルメール','j_川田':'川田','j_武豊':'武豊','j_松山岩田望津村':'信頼騎手',
@@ -26,8 +25,10 @@ for rid in rids:
     for h in pre['horses']:
         if not h['hid'] or not h['uma']: continue
         if h['hid'] not in H:
-            t=scrape.get(f'https://db.netkeiba.com/horse/{h["hid"]}/',f'h{h["hid"]}')
-            m=re.search(r'生産者</th>\s*<td[^>]*>(.*?)</td>',t,re.S); b=scrape.T(m.group(1)) if m else ''
+            if 'breeder' in h: b=h['breeder']
+            else:
+                t=scrape.get(f'https://db.netkeiba.com/horse/{h["hid"]}/',f'h{h["hid"]}')
+                m=re.search(r'生産者</th>\s*<td[^>]*>(.*?)</td>',t,re.S); b=scrape.T(m.group(1)) if m else ''
             H[h['hid']]=dict(breeder=b,gai=bool(re.search('[A-Za-z]',b)))
         f=feat.features(h,ri,H)
         g=OI.get(h['uma'],{}); gr=g.get('grade')
