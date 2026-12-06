@@ -119,7 +119,7 @@ def pre(rid,date=None,cname=None,fresh=True):
         bms=re.search(r'母の父：([^)）<]+)',tr)
         age=re.search(r'class="age">([^<]+)',tr); kin=re.search(r'<p class="weight">\s*([\d.]+)',tr)
         jk=re.search(r'<p class="jockey">(.*?)</p>',tr,re.S)
-        cancel='取消' in tr or '除外' in tr
+        head=tr.split('race_line')[0]; cancel='取消' in head or '除外' in head   # 近走欄の「取消」は数えない
         pasts=[]; ws=[]
         tds=re.findall(r'<td class="past p\d[^"]*"[^>]*>(.*?)</td>',tr,re.S)
         # 古い順に体重差を計算する
