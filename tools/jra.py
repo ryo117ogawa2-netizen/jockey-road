@@ -113,7 +113,7 @@ def pre(rid,date=None,cname=None,fresh=True):
     for tr in re.findall(r'<tr>\s*<td class="waku">.*?</tr>',body,re.S):
         waku=re.search(r'waku/(\d)\.png',tr); uma=re.search(r'<td class="num">(\d+)',tr)
         hn=re.search(r'class="name">(?:<span class="horse_icon">.*?</span>)?<a href="[^"]*CNAME=pw01dud\d{2}(\d+)/[^"]*">([^<]+)</a>',tr)
-        w=re.search(r'class="cell weight">(\d+)kg<span class="transition">\(([-+]?\d+)\)',tr)
+        w=re.search(r'class="cell weight">(\d+)kg<span class="transition">\(([-+]?\d+|初出走)\)',tr)
         br=re.search(r'class="breeder">(.*?)</p>',tr,re.S); tr_=re.search(r'class="trainer">(.*?)</p>',tr,re.S)
         sire=re.search(r'class="sire"><span>父：</span>([^<]+)',tr); mare=re.search(r'class="mare"><span>母：</span>([^<]+)',tr)
         bms=re.search(r'母の父：([^)）<]+)',tr)
@@ -139,7 +139,7 @@ def pre(rid,date=None,cname=None,fresh=True):
             a=sum(fr)/len(fr); style='逃' if a<=0.12 else '先' if a<=0.35 else '差' if a<=0.7 else '追'
         trainer=T(tr_.group(1)) if tr_ else ''
         info=f"{T(sire.group(1)) if sire else ''} {T(hn.group(2)) if hn else ''} {T(mare.group(1)) if mare else ''} ({T(bms.group(1)) if bms else ''}) {trainer} {style} "
-        info+=f"{w.group(1)}kg ({w.group(2)})" if w else '---.-'
+        info+=f"{w.group(1)}kg ({w.group(2).replace('初出走','前計不')})" if w else '---.-'
         jname=T(jk.group(1)) if jk else ''
         horses.append(dict(tid=tid_of(trainer),name=T(hn.group(2)) if hn else '',hid=hn.group(1) if hn else '',waku=waku.group(1) if waku else '',
             uma=uma.group(1) if uma else '',info=' '.join(info.split()),
