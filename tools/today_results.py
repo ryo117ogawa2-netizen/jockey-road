@@ -16,6 +16,7 @@ def get(u):
 VEN={'05':'東京','08':'京都','06':'中山','09':'阪神','01':'札幌','02':'函館','03':'福島','04':'新潟','07':'中京','10':'小倉'}
 import jra
 JR=jra.rcnames(date)  # 結果は JRA 公式を先に使う（netkeiba は止まりやすい）
+if not JR and jra.cnames(date): sys.exit(0)  # JRA に出馬表はあるが確定結果がまだ＝反映するレースなし（netkeiba は見に行かない）
 lst='' if JR else get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date.replace("-","")}')
 if JR: lst=' '.join(f'race_id={k}' for k in JR)
 res=[]; tot=dict(n=0,h1=0,h3=0,tan=0,fuku=0,uren=0,wide=0,f3=0,shobu=None)
