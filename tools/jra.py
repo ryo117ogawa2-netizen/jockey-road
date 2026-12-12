@@ -174,7 +174,7 @@ def result(rid,cname):
     ra=s[s.find('refund_area'):]
     for k,body in re.findall(r'<li class="(\w+)">\s*<dl>(.*?)</dl>',ra,re.S):
         nums=[];pays=[]
-        for n,y in re.findall(r'<div class="num">([\d\-]+)</div>\s*<div class="yen">([\d,]+)',body):
+        for n,y in re.findall(r'<div class="num"[^>]*>([\d\-]+)</div>\s*<div class="yen"[^>]*>([\d,]+)',body):
             nums+=n.split('-'); pays.append(int(y.replace(',','')))
         if k in PAYK: pay[PAYK[k]]=dict(nums=nums,pay=pays)
     cs=re.search(r'コース：?\s*[\d,]+\s*メートル\s*（(芝|ダート|障害)',T(s))
